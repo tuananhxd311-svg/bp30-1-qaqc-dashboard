@@ -167,7 +167,7 @@ print('  Weeks count:', len(set(x['week_sort'] for x in ntcv_items)))
 
 # Save full JSON
 data = {
-    'generated_at': '2026-12-31',
+    'generated_at': datetime.now().strftime('%d/%m/%Y %H:%M') + ' (GMT+7)',
     'package': 'BP30.1 - Thi công hoàn thiện nội thất (Tiến Bộ Plaza)',
     'onedrive_folders': [
         {'code': '1.SPEC', 'name': 'Chỉ dẫn kỹ thuật (SPEC)', 'items': 0, 'updated': '2026-12-23'},
