@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>QAQC BP30.1 — Dashboard Hồ Sơ QLCL</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #0f172a; color: #f8fafc; padding-bottom: 76px; }
+    @media (min-width: 768px) { body { padding-bottom: 24px; } }
+    .glass { background: rgba(30, 41, 59, 0.78); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.14); }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
+    .tab-active { color: #38bdf8; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 glass border-b border-slate-800/80 px-4 py-3">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h1 class="text-base md:text-lg font-bold tracking-tight text-white">QAQC BP30.1 — Tiến Bộ Plaza</h1>
+        </div>
+        <p id="subtitle" class="text-[11px] md:text-xs text-slate-400 mt-0.5">Đang tải dữ liệu...</p>
+      </div>
+      <div class="hidden md:flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+        <button onclick="switchTab('overview')" data-tab="overview" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Tổng quan</button>
+        <button onclick="switchTab('mat')" data-tab="mat" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">2.MAT</button>
+        <button onclick="switchTab('bbntvl')" data-tab="bbntvl" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">3.NT Vật liệu</button>
+        <button onclick="switchTab('ntcv')" data-tab="ntcv" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">4.NT Công việc</button>
+      </div>
+      <select id="globalWeekFilter" onchange="onWeekChange()" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500">
+        <option value="ALL">Tất cả các tuần</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-3 md:px-4 pt-4 space-y-4">
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="space-y-4">
+      <!-- KPI Grid -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">2.MAT (BP30.1)</div>
+          <div id="kpi-mat-val" class="text-2xl font-extrabold text-white mt-1">--</div>
+          <div id="kpi-mat-sub" class="text-[11px] text-emerald-400 mt-1">--</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">3.BBNT Vật liệu</div>
+          <div id="kpi-vl-val" class="text-2xl font-extrabold text-white mt-1">--</div>
+          <div id="kpi-vl-sub" class="text-[11px] text-amber-400 mt-1">--</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">4.BBNT Công việc</div>
+          <div id="kpi-cv-val" class="text-2xl font-extrabold text-white mt-1">--</div>
+          <div id="kpi-cv-sub" class="text-[11px] text-sky-400 mt-1">--</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Cảnh báo MAT</div>
+          <div id="kpi-alert-val" class="text-2xl font-extrabold text-rose-400 mt-1">--</div>
+          <div id="kpi-alert-sub" class="text-[11px] text-slate-400 mt-1">--</div>
+        </div>
+      </div>
+
+      <!-- Weekly Chart -->
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Tiến độ hồ sơ theo Tuần (ISO Week)</h2>
+            <p class="text-[11px] text-slate-400">Số lượng đợt NT Vật liệu &amp; NT Công việc phát sinh theo tuần</p>
+          </div>
+        </div>
+        <div class="h-64 md:h-72">
+          <canvas id="weeklyChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Two-column breakdown -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Folder Structure -->
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-bold text-white mb-3">Cấu trúc thư mục OneDrive (BP30.1)</h2>
+          <div id="folder-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Bottlenecks / Action Items -->
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-bold text-white mb-3">Điểm nghẽn cần xử lý ngay</h2>
+          <div id="bottleneck-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MAT APPROVAL -->
+    <section id="tab-mat" class="hidden space-y-3">
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button onclick="setMatSub('bp30_1_dai_tra')" data-matsub="bp30_1_dai_tra" class="mat-sub-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 whitespace-nowrap">BP30.1 Đại trà</button>
+        <button onclick="setMatSub('bp30_dai_tra')" data-matsub="bp30_dai_tra" class="mat-sub-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">BP30 Đại trà</button>
+        <button onclick="setMatSub('bp30_can_mau')" data-matsub="bp30_can_mau" class="mat-sub-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">BP30 Căn mẫu</button>
+        <button onclick="setMatSub('alerts')" data-matsub="alerts" class="mat-sub-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-rose-300 whitespace-nowrap">Cảnh báo (15)</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="mat-search" oninput="renderMat()" type="text" placeholder="Tìm mã vật tư, tên, NCC..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+        <select id="mat-filter" onchange="renderMat()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200">
+          <option value="ALL">Tất cả</option>
+          <option value="Cần xử lý">Cần xử lý</option>
+          <option value="Lưu ý">Lưu ý</option>
+          <option value="Đồng nhất">Đồng nhất</option>
+        </select>
+      </div>
+      <div id="mat-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 3: BBNTVL -->
+    <section id="tab-bbntvl" class="hidden space-y-3">
+      <div id="vl-pipeline" class="glass rounded-2xl p-3.5 grid grid-cols-3 md:grid-cols-6 gap-2 text-center"></div>
+      <div class="flex gap-2">
+        <input id="vl-search" oninput="renderBBNTVL()" type="text" placeholder="Tìm số phiếu MIR/MOA, vật liệu, NCC..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+        <select id="vl-filter" onchange="renderBBNTVL()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200">
+          <option value="ALL">Tất cả</option>
+          <option value="NO_TVGS">Chưa ký TVGS</option>
+          <option value="NO_PROCORE">Chưa Up Procore</option>
+          <option value="DONE_TVGS">Đã ký TVGS</option>
+        </select>
+      </div>
+      <div id="vl-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 4: NTCV -->
+    <section id="tab-ntcv" class="hidden space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-xs font-bold text-slate-300 mb-2">Phân loại theo Hạng mục</div>
+          <div id="cv-hm-bars" class="space-y-2"></div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-xs font-bold text-slate-300 mb-2">Phân loại theo Khu vực &amp; Trạng thái</div>
+          <div id="cv-kv-bars" class="space-y-2"></div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <input id="cv-search" oninput="renderNTCV()" type="text" placeholder="Tìm số WIR/MOA, đối tượng nghiệm thu..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+        <select id="cv-filter" onchange="renderNTCV()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200">
+          <option value="ALL">Tất cả</option>
+          <option value="NO_TVGS">Chưa ký TVGS</option>
+          <option value="NO_PROCORE">Chưa Up Procore</option>
+          <option value="Trần">Trần</option>
+          <option value="Vách">Vách</option>
+          <option value="WC">WC</option>
+        </select>
+      </div>
+      <div id="cv-list" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-slate-800/90 flex justify-around items-center py-2 px-1">
+    <button onclick="switchTab('overview')" data-tab="overview" class="nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span>Tổng quan</span>
+    </button>
+    <button onclick="switchTab('mat')" data-tab="mat" class="nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+      <span>2.MAT</span>
+    </button>
+    <button onclick="switchTab('bbntvl')" data-tab="bbntvl" class="nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span>NT Vật liệu</span>
+    </button>
+    <button onclick="switchTab('ntcv')" data-tab="ntcv" class="nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <span>NT Công việc</span>
+    </button>
+  </nav>
+
+  <script>
+    let DATA = null;
+    let currentTab = 'overview';
+    let currentMatSub = 'bp30_1_dai_tra';
+    let selectedWeek = 'ALL';
+    let weeklyChartInstance = null;
+
+    async function init() {
+      const res = await fetch('./data/dashboard_data.json?v=' + Date.now());
+      DATA = await res.json();
+      document.getElementById('subtitle').textContent = `${DATA.package} • Cập nhật: ${DATA.generated_at}`;
+      populateWeeks();
+      switchTab('overview');
+    }
+
+    function populateWeeks() {
+      const weeks = new Map();
+      DATA.bbntvl.forEach(x => { if (x.week_sort !== 'Chưa rõ') weeks.set(x.week_sort, x.week_label); });
+      DATA.ntcv.forEach(x => { if (x.week_sort !== 'Chưa rõ') weeks.set(x.week_sort, x.week_label); });
+      const sorted = Array.from(weeks.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+      const sel = document.getElementById('globalWeekFilter');
+      sorted.forEach(([sort, lbl]) => {
+        const opt = document.createElement('option');
+        opt.value = sort;
+        opt.textContent = lbl;
+        sel.appendChild(opt);
+      });
+    }
+
+    function onWeekChange() {
+      selectedWeek = document.getElementById('globalWeekFilter').value;
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['overview', 'mat', 'bbntvl', 'ntcv'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('tab-active', active);
+        btn.classList.toggle('bg-sky-500/15', active && window.innerWidth >= 768);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      if (!DATA) return;
+      renderOverview();
+      if (currentTab === 'mat') renderMat();
+      if (currentTab === 'bbntvl') renderBBNTVL();
+      if (currentTab === 'ntcv') renderNTCV();
+    }
+
+    function filterByWeek(arr) {
+      if (selectedWeek === 'ALL') return arr;
+      return arr.filter(x => x.week_sort === selectedWeek);
+    }
+
+    function renderOverview() {
+      const mat1 = DATA.mat_approval.bp30_1_dai_tra;
+      const matApproved = mat1.filter(x => x.status === 'Approved (A)').length;
+      document.getElementById('kpi-mat-val').textContent = `${matApproved}/${mat1.length}`;
+      document.getElementById('kpi-mat-sub').textContent = `Approved (${Math.round(matApproved/mat1.length*100)}%) • ${mat1.filter(x => x.mat_procore.includes('Chưa trình')).length} chưa trình Procore`;
+
+      const vl = filterByWeek(DATA.bbntvl);
+      const vlTvgs = vl.filter(x => x.ky_tvgs).length;
+      document.getElementById('kpi-vl-val').textContent = vl.length;
+      document.getElementById('kpi-vl-sub').textContent = `Ký TVGS: ${vlTvgs}/${vl.length} (${vl.length ? Math.round(vlTvgs/vl.length*100) : 0}%)`;
+
+      const cv = filterByWeek(DATA.ntcv);
+      const cvTvgs = cv.filter(x => x.da_ky_tvgs).length;
+      document.getElementById('kpi-cv-val').textContent = cv.length;
+      document.getElementById('kpi-cv-sub').textContent = `Ký TVGS: ${cvTvgs}/${cv.length} (${cv.length ? Math.round(cvTvgs/cv.length*100) : 0}%)`;
+
+      const highAlerts = DATA.mat_alerts.filter(x => x.muc === 'Cao').length;
+      document.getElementById('kpi-alert-val').textContent = DATA.mat_alerts.length;
+      document.getElementById('kpi-alert-sub').textContent = `${highAlerts} Cao • ${DATA.mat_alerts.filter(x => x.muc === 'Trung bình').length} Trung bình`;
+
+      // Folders
+      document.getElementById('folder-list').innerHTML = DATA.onedrive_folders.map(f => `
+        <div class="flex items-center justify-between bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2">
+          <div>
+            <div class="text-xs font-semibold text-white">${f.code} — ${f.name}</div>
+            <div class="text-[10px] text-slate-400">Cập nhật: ${f.updated}</div>
+          </div>
+          <span class="badge ${f.items === 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${f.items} mục</span>
+        </div>
+      `).join('');
+
+      // Bottlenecks
+      const vlNoTvgs = DATA.bbntvl.filter(x => !x.ky_tvgs).length;
+      const vlNoPro = DATA.bbntvl.filter(x => !x.up_procore).length;
+      const cvNoPro = DATA.ntcv.filter(x => !x.up_procore).length;
+      const matNoPro = mat1.filter(x => x.mat_procore.includes('Chưa trình')).length;
+      const bottlenecks = [
+        { label: 'BBNT Vật liệu chưa ký TVGS (1 bộ)', val: `${vlNoTvgs} / ${DATA.bbntvl.length} đợt`, color: 'rose' },
+        { label: 'BBNT Vật liệu chưa Up Procore', val: `${vlNoPro} / ${DATA.bbntvl.length} đợt`, color: 'amber' },
+        { label: 'BBNT Công việc chưa Up Procore', val: `${cvNoPro} / ${DATA.ntcv.length} BB`, color: 'amber' },
+        { label: 'Vật liệu BP30.1 chưa trình MAT Procore', val: `${matNoPro} / ${mat1.length} loại`, color: 'rose' },
+        { label: 'Cảnh báo sai khác / không đồng nhất MAT', val: `${highAlerts} mức Cao`, color: 'rose' },
+      ];
+      document.getElementById('bottleneck-list').innerHTML = bottlenecks.map(b => `
+        <div class="flex items-center justify-between bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2">
+          <span class="text-xs text-slate-200">${b.label}</span>
+          <span class="badge bg-${b.color}-500/20 text-${b.color}-300 whitespace-nowrap">${b.val}</span>
+        </div>
+      `).join('');
+
+      renderWeeklyChart();
+    }
+
+    function renderWeeklyChart() {
+      const weekMap = {};
+      DATA.bbntvl.forEach(x => {
+        if (x.week_sort === 'Chưa rõ') return;
+        if (!weekMap[x.week_sort]) weekMap[x.week_sort] = { lbl: x.week_label, vl: 0, cv: 0 };
+        weekMap[x.week_sort].vl++;
+      });
+      DATA.ntcv.forEach(x => {
+        if (x.week_sort === 'Chưa rõ') return;
+        if (!weekMap[x.week_sort]) weekMap[x.week_sort] = { lbl: x.week_label, vl: 0, cv: 0 };
+        weekMap[x.week_sort].cv++;
+      });
+      const keys = Object.keys(weekMap).sort().slice(-16); // Last 16 active weeks for readability on mobile
+      const labels = keys.map(k => weekMap[k].lbl);
+      const vlCounts = keys.map(k => weekMap[k].vl);
+      const cvCounts = keys.map(k => weekMap[k].cv);
+
+      const ctx = document.getElementById('weeklyChart').getContext('2d');
+      if (weeklyChartInstance) weeklyChartInstance.destroy();
+      weeklyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'NT Vật liệu (đợt)', data: vlCounts, backgroundColor: '#38bdf8', borderRadius: 4 },
+            { label: 'NT Công việc (BB)', data: cvCounts, backgroundColor: '#34d399', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.1)' } }
+          }
+        }
+      });
+    }
+
+    function setMatSub(sub) {
+      currentMatSub = sub;
+      document.querySelectorAll('.mat-sub-btn').forEach(b => {
+        const act = b.dataset.matsub === sub;
+        b.classList.toggle('bg-sky-500', act);
+        b.classList.toggle('text-slate-950', act);
+        b.classList.toggle('bg-slate-800', !act);
+        b.classList.toggle('text-slate-300', !act);
+      });
+      renderMat();
+    }
+
+    function renderMat() {
+      const q = document.getElementById('mat-search').value.toLowerCase();
+      const flt = document.getElementById('mat-filter').value;
+      const box = document.getElementById('mat-list');
+
+      if (currentMatSub === 'alerts') {
+        const items = DATA.mat_alerts.filter(x => !q || x.vat_tu.toLowerCase().includes(q) || x.noi_dung.toLowerCase().includes(q));
+        box.innerHTML = items.map(a => `
+          <div class="glass rounded-2xl p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-white">#${a.stt} ${a.vat_tu}</span>
+              <span class="badge ${a.muc === 'Cao' ? 'bg-rose-500/20 text-rose-300' : a.muc === 'Trung bình' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-300'}">${a.muc}</span>
+            </div>
+            <p class="text-xs text-slate-300">${a.noi_dung}</p>
+            <p class="text-[11px] text-sky-300">→ ${a.viec_can_lam}</p>
+          </div>
+        `).join('');
+        return;
+      }
+
+      const list = DATA.mat_approval[currentMatSub].filter(x => {
+        if (flt !== 'ALL' && x.dong_nhat !== flt) return false;
+        if (q && !(x.ma_vat_tu + ' ' + x.ten_vat_tu + ' ' + x.ncc + ' ' + x.vi_tri).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      box.innerHTML = list.map(m => `
+        <div class="glass rounded-2xl p-3.5 space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold text-sky-400">${m.ma_vat_tu || 'No Code'}</span>
+              <div class="text-xs font-semibold text-white mt-0.5">${m.ten_vat_tu}</div>
+            </div>
+            <span class="badge ${m.status.includes('Approved') ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'} whitespace-nowrap">${m.status}</span>
+          </div>
+          <div class="text-[11px] text-slate-400">Vị trí: ${m.vi_tri} • NCC: ${m.ncc}</div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <span class="badge ${m.dong_nhat === 'Đồng nhất' ? 'bg-emerald-500/15 text-emerald-300' : m.dong_nhat === 'Lưu ý' ? 'bg-amber-500/15 text-amber-300' : 'bg-rose-500/20 text-rose-300'}">${m.dong_nhat}</span>
+            <span class="badge bg-slate-800 text-slate-300">${m.mat_procore}</span>
+          </div>
+        </div>
+      `).join('') || '<div class="text-center text-xs text-slate-400 py-8">Không có dữ liệu phù hợp</div>';
+    }
+
+    function renderBBNTVL() {
+      const vlAll = filterByWeek(DATA.bbntvl);
+      const stats = [
+        { lbl: 'Tổng đợt', val: vlAll.length, c: 'text-white' },
+        { lbl: 'Nhật ký', val: vlAll.filter(x => x.nhat_ky).length, c: 'text-sky-400' },
+        { lbl: 'Ký TVGS', val: vlAll.filter(x => x.ky_tvgs).length, c: 'text-emerald-400' },
+        { lbl: 'Up Procore', val: vlAll.filter(x => x.up_procore).length, c: 'text-amber-400' },
+        { lbl: 'Scan', val: vlAll.filter(x => x.scan).length, c: 'text-purple-400' },
+        { lbl: 'Nhân bộ', val: vlAll.filter(x => x.ky_nhan_bo).length, c: 'text-rose-400' },
+      ];
+      document.getElementById('vl-pipeline').innerHTML = stats.map(s => `
+        <div class="bg-slate-900/60 rounded-xl p-2">
+          <div class="text-base font-extrabold ${s.c}">${s.val}</div>
+          <div class="text-[10px] text-slate-400">${s.lbl}</div>
+        </div>
+      `).join('');
+
+      const q = document.getElementById('vl-search').value.toLowerCase();
+      const flt = document.getElementById('vl-filter').value;
+      const items = vlAll.filter(x => {
+        if (flt === 'NO_TVGS' && x.ky_tvgs) return false;
+        if (flt === 'NO_PROCORE' && x.up_procore) return false;
+        if (flt === 'DONE_TVGS' && !x.ky_tvgs) return false;
+        if (q && !(x.doi_tuong + ' ' + x.so_yc + ' ' + x.so_bbnt_tvgs + ' ' + x.ncc).toLowerCase().includes(q)) return false;
+        return true;
+      }).slice().reverse();
+
+      document.getElementById('vl-list').innerHTML = items.slice(0, 60).map(x => `
+        <div class="glass rounded-2xl p-3.5 space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="text-xs font-semibold text-white">#${x.stt} — ${x.doi_tuong}</div>
+            <span class="badge bg-slate-800 text-slate-300 whitespace-nowrap">${x.week_label}</span>
+          </div>
+          <div class="text-[11px] text-slate-400">${x.so_bbnt_tvgs || x.so_yc} • NCC: ${x.ncc} • Ngày: ${x.ngay_tvgs || x.ngay_nb || '--'}</div>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <span class="badge ${x.ky_tvgs ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${x.ky_tvgs ? '✓ Ký TVGS' : '✗ Chưa ký TVGS'}</span>
+            <span class="badge ${x.up_procore ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'}">${x.up_procore ? '✓ Procore' : '✗ Chưa Procore'}</span>
+            <span class="badge ${x.scan ? 'bg-purple-500/20 text-purple-300' : 'bg-slate-800 text-slate-400'}">${x.scan ? '✓ Scan' : 'Chưa Scan'}</span>
+          </div>
+        </div>
+      `).join('') || '<div class="text-center text-xs text-slate-400 py-8">Không có dữ liệu phù hợp</div>';
+    }
+
+    function renderNTCV() {
+      const cvAll = filterByWeek(DATA.ntcv);
+      const total = cvAll.length || 1;
+      const hmCounts = {};
+      const kvCounts = {};
+      cvAll.forEach(x => {
+        hmCounts[x.hang_muc] = (hmCounts[x.hang_muc] || 0) + 1;
+        kvCounts[x.khu_vuc] = (kvCounts[x.khu_vuc] || 0) + 1;
+      });
+
+      document.getElementById('cv-hm-bars').innerHTML = Object.entries(hmCounts).map(([k, v]) => `
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-200">${k}</span><span class="text-sky-400 font-semibold">${v} (${Math.round(v/total*100)}%)</span></div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-sky-400 h-full" style="width:${v/total*100}%"></div></div>
+        </div>
+      `).join('');
+
+      document.getElementById('cv-kv-bars').innerHTML = Object.entries(kvCounts).map(([k, v]) => `
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-200">${k}</span><span class="text-emerald-400 font-semibold">${v} (${Math.round(v/total*100)}%)</span></div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-emerald-400 h-full" style="width:${v/total*100}%"></div></div>
+        </div>
+      `).join('');
+
+      const q = document.getElementById('cv-search').value.toLowerCase();
+      const flt = document.getElementById('cv-filter').value;
+      const items = cvAll.filter(x => {
+        if (flt === 'NO_TVGS' && x.da_ky_tvgs) return false;
+        if (flt === 'NO_PROCORE' && x.up_procore) return false;
+        if (['Trần', 'Vách', 'WC'].includes(flt) && x.hang_muc !== flt) return false;
+        if (q && !(x.doi_tuong + ' ' + x.so_wir + ' ' + x.so_bbnt + ' ' + x.hang_muc).toLowerCase().includes(q)) return false;
+        return true;
+      }).slice().reverse();
+
+      document.getElementById('cv-list').innerHTML = items.slice(0, 60).map(x => `
+        <div class="glass rounded-2xl p-3.5 space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="text-xs font-semibold text-white">#${x.stt} — ${x.doi_tuong}</div>
+            <span class="badge bg-slate-800 text-slate-300 whitespace-nowrap">${x.week_label}</span>
+          </div>
+          <div class="text-[11px] text-slate-400">${x.so_bbnt} • ${x.khu_vuc} / ${x.hang_muc} • Ngày: ${x.ngay_bbnt || x.ngay_nb || '--'}</div>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <span class="badge ${x.da_ky_tvgs ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${x.da_ky_tvgs ? '✓ Ký TVGS' : '✗ Chưa ký TVGS'}</span>
+            <span class="badge ${x.scan ? 'bg-purple-500/20 text-purple-300' : 'bg-slate-800 text-slate-400'}">${x.scan ? '✓ Scan' : 'Chưa Scan'}</span>
+            <span class="badge ${x.up_procore ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'}">${x.up_procore ? '✓ Procore' : '✗ Chưa Procore'}</span>
+          </div>
+        </div>
+      `).join('') || '<div class="text-center text-xs text-slate-400 py-8">Không có dữ liệu phù hợp</div>';
+    }
+
+    init();
+  </script>
+</body>
+</html>
